@@ -86,12 +86,7 @@ install -Dm644 systemd/nebula-drm.service \
     /etc/systemd/system/nebula-drm.service
 ```
 
-To ensure the service starts before greetd, add a drop-in:
-
-```sh
-install -Dm644 systemd/greetd.service.d/after-nebula-drm.conf \
-    /etc/systemd/system/greetd.service.d/after-nebula-drm.conf
-```
+The unit orders itself before `display-manager.service`, the alias installed by every display manager (cosmic-greeter, greetd, GDM, SDDM, …), so no extra configuration is needed.
 
 Enable and start:
 

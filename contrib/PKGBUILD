@@ -28,10 +28,6 @@ package() {
     install -Dm644 "systemd/$pkgname.service" \
         "$pkgdir/usr/lib/systemd/system/$pkgname.service"
 
-    # greetd drop-in to enforce ordering
-    install -Dm644 "systemd/greetd.service.d/after-$pkgname.conf" \
-        "$pkgdir/usr/lib/systemd/system/greetd.service.d/after-$pkgname.conf"
-
     # Configuration file (listed in backup= so user edits survive upgrades)
     install -Dm644 "$pkgname.conf" "$pkgdir/etc/$pkgname.conf"
 

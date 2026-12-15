@@ -34,9 +34,6 @@ package() {
     install -Dm644 "systemd/nebula-drm.service" \
         "$pkgdir/usr/lib/systemd/system/nebula-drm.service"
 
-    install -Dm644 "systemd/greetd.service.d/after-nebula-drm.conf" \
-        "$pkgdir/usr/lib/systemd/system/greetd.service.d/after-nebula-drm.conf"
-
     install -Dm644 "nebula-drm.conf" \
         "$pkgdir/etc/nebula-drm.conf"
 

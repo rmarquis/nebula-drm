@@ -1,7 +1,9 @@
 [Unit]
 Description=DRM color temperature (nebula-drm)
 Documentation=https://github.com/rmarquis/nebula-drm
-Before=greetd.service
+# display-manager.service is the alias every display manager installs
+# (cosmic-greeter, greetd, gdm, sddm, ...), so this works for all of them.
+Before=display-manager.service
 
 [Service]
 Type=oneshot
