@@ -46,20 +46,20 @@ test "kelvinToRgb known values" {
     // 6500K: near-white, slight warm bias
     const d = kelvinToRgb(6500);
     try std.testing.expectApproxEqAbs(@as(f64, 1.0), d.r, eps);
-    try std.testing.expectApproxEqAbs(@as(f64, 0.992), d.g, eps);
-    try std.testing.expectApproxEqAbs(@as(f64, 1.0), d.b, eps);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.997), d.g, eps);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.981), d.b, eps);
 
     // 4000K: warm orange
     const w = kelvinToRgb(4000);
     try std.testing.expectApproxEqAbs(@as(f64, 1.0), w.r, eps);
-    try std.testing.expectApproxEqAbs(@as(f64, 0.773), w.g, 0.02);
-    try std.testing.expectApproxEqAbs(@as(f64, 0.573), w.b, 0.02);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.807), w.g, eps);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.651), w.b, eps);
 
     // 2700K: incandescent
     const i = kelvinToRgb(2700);
     try std.testing.expectApproxEqAbs(@as(f64, 1.0), i.r, eps);
-    try std.testing.expectApproxEqAbs(@as(f64, 0.573), i.g, 0.03);
-    try std.testing.expectApproxEqAbs(@as(f64, 0.294), i.b, 0.03);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.654), i.g, eps);
+    try std.testing.expectApproxEqAbs(@as(f64, 0.343), i.b, eps);
 }
 
 test "fillLut endpoints" {

@@ -102,14 +102,15 @@ pub fn interpolateTemp(day_k: u32, night_k: u32, factor: f64) u32 {
 }
 
 test "solarElevation summer solstice noon" {
-    // 2024-06-21 12:00:00 UTC, lat=47.0, lon=7.0 → elevation ≈ +63°
+    // 2024-06-21 12:00:00 UTC, lat=47.0, lon=7.0. Local solar noon is ~11:33 UTC,
+    // when the sun peaks at 90 - 47 + 23.44 = 66.44°; 27 minutes later ≈ +65.9°.
     const ts: i64 = 1718971200; // 2024-06-21 12:00:00 UTC
     const elevation = solarElevation(.{
         .latitude_deg = 47.0,
         .longitude_deg = 7.0,
         .unix_timestamp = ts,
     });
-    try std.testing.expectApproxEqAbs(@as(f64, 63.0), elevation, 2.0);
+    try std.testing.expectApproxEqAbs(@as(f64, 65.9), elevation, 0.2);
 }
 
 test "blendFactor transitions" {

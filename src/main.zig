@@ -137,3 +137,10 @@ fn parseBrightness(cfg: Args, val: []const u8) !Args {
     result.night_brightness = try std.fmt.parseFloat(f64, val[colon + 1 ..]);
     return result;
 }
+
+
+test {
+    // Force analysis of every declaration so `zig build test` catches
+    // compile errors in code only reachable from main().
+    std.testing.refAllDecls(@This());
+}
