@@ -110,6 +110,40 @@ test "solarElevation summer solstice noon" {
     try std.testing.expectApproxEqAbs(@as(f64, 65.9), elevation, 0.2);
 }
 
+test "solarElevation southern hemisphere summer noon" {
+    // Sydney (-33.87, 151.21), 2024-12-21 01:55 UTC ≈ local solar noon.
+    // Declination -23.44°, so peak = 90 - |-33.87 - -23.44| = 79.57°.
+    const elevation = solarElevation(.{
+        .latitude_deg = -33.87,
+        .longitude_deg = 151.21,
+        .unix_timestamp = 1734746100,
+    });
+    try std.testing.expectApproxEqAbs(@as(f64, 79.57), elevation, 0.3);
+}
+
+test "solarElevation far-west longitude noon" {
+    // Honolulu (21.31, -157.86), 2024-06-21 22:33 UTC ≈ local solar noon.
+    // Declination +23.44°, so the sun is just north of zenith: 90 - 2.13 = 87.87°.
+    const elevation = solarElevation(.{
+        .latitude_deg = 21.31,
+        .longitude_deg = -157.86,
+        .unix_timestamp = 1719009180,
+    });
+    try std.testing.expectApproxEqAbs(@as(f64, 87.87), elevation, 0.3);
+}
+
+test "solarElevation winter night is full night" {
+    // Zurich (47.37, 8.54), 2024-12-21 00:00 UTC, ~35 min after solar midnight.
+    // Lowest point is 47.37 - 23.44 - 90 = -66.07°.
+    const elevation = solarElevation(.{
+        .latitude_deg = 47.37,
+        .longitude_deg = 8.54,
+        .unix_timestamp = 1734739200,
+    });
+    try std.testing.expect(elevation < -60.0);
+    try std.testing.expectEqual(@as(f64, 0.0), blendFactor(elevation));
+}
+
 test "blendFactor transitions" {
     try std.testing.expectApproxEqAbs(@as(f64, 0.0), blendFactor(-10.0), 0.001);
     try std.testing.expectApproxEqAbs(@as(f64, 0.5), blendFactor(0.0), 0.001);
