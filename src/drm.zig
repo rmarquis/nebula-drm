@@ -1,10 +1,7 @@
 const std = @import("std");
 const colortemp = @import("colortemp.zig");
 
-const c = @cImport({
-    @cInclude("xf86drm.h");
-    @cInclude("xf86drmMode.h");
-});
+const c = @import("drm_c");
 
 pub const DrmError = error{
     NoDeviceFound,
@@ -43,7 +40,7 @@ pub fn applyGammaAuto(allocator: std.mem.Allocator, card_override: ?u8, gamma: G
 
 fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) DrmError!void {
     var path_buf: [32]u8 = undefined;
-    const path = std.fmt.bufPrintZ(&path_buf, "/dev/dri/card{d}", .{card_index}) catch return DrmError.OpenFailed;
+    const path = std.mem.printSentinel(&path_buf, "/dev/dri/card{d}", .{card_index}, 0) catch return DrmError.OpenFailed;
 
     const linux = std.os.linux;
     const rc = linux.open(path.ptr, .{ .ACCMODE = .RDWR }, 0);

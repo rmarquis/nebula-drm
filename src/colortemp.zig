@@ -63,7 +63,7 @@ test "kelvinToRgb known values" {
 }
 
 test "fillLut endpoints" {
-    var lut = [_]u16{0} ** 256;
+    var lut: [256]u16 = @splat(0);
     fillLut(&lut, 1.0, 1.0);
     try std.testing.expectEqual(@as(u16, 0), lut[0]);
     try std.testing.expectEqual(@as(u16, 65535), lut[255]);

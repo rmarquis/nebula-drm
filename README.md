@@ -12,7 +12,7 @@ nebula-drm works around this by manipulating DRM gamma tables directly via libdr
 
 ## Requirements
 
-- [Zig](https://ziglang.org/) 0.15+ (build only)
+- [Zig](https://ziglang.org/) 0.17+ (build only)
 - libdrm
 
 ## Build
