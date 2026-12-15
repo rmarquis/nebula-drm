@@ -7,12 +7,18 @@ const usage =
     \\Usage: nebula-drm -l LAT:LON -t DAY:NIGHT [-d CARD] [-b DAY:NIGHT] [-v]
     \\
     \\  -l LAT:LON      Location in decimal degrees (e.g. 47.37:8.54)
-    \\  -t DAY:NIGHT    Color temperatures in Kelvin (e.g. 6500:4500)
+    \\  -t DAY:NIGHT    Color temperatures in Kelvin, 1000-25000 (e.g. 6500:4500)
     \\  -d CARD         DRM card index to use (default: auto-detect 0-9)
-    \\  -b DAY:NIGHT    Brightness multipliers 0.0-1.0 (default: 1.0:0.8)
+    \\  -b DAY:NIGHT    Brightness multipliers 0.1-1.0 (default: 1.0:0.8)
     \\  -v              Verbose output
     \\
 ;
+
+const min_kelvin = 1000;
+const max_kelvin = 25000;
+/// Lower bound keeps a typo from blanking the screen before login.
+const min_brightness = 0.1;
+const max_brightness = 1.0;
 
 const Args = struct {
     lat: f64 = 0.0,
@@ -39,16 +45,19 @@ pub fn main(init: std.process.Init) !void {
         if (arg.len == 0) continue;
         if (std.mem.eql(u8, arg, "-l")) {
             const val = args_iter.next() orelse fatal("missing value for -l");
-            cfg = parseLocation(cfg, val) catch fatal("invalid location format, expected LAT:LON");
+            cfg = parseLocation(cfg, val) catch
+                fatal("invalid location, expected LAT:LON with LAT in -90..90 and LON in -180..180");
         } else if (std.mem.eql(u8, arg, "-t")) {
             const val = args_iter.next() orelse fatal("missing value for -t");
-            cfg = parseTemps(cfg, val) catch fatal("invalid temperature format, expected DAY:NIGHT");
+            cfg = parseTemps(cfg, val) catch
+                fatal("invalid temperatures, expected DAY:NIGHT in Kelvin, each 1000-25000");
         } else if (std.mem.eql(u8, arg, "-d")) {
             const val = args_iter.next() orelse fatal("missing value for -d");
             cfg.card = std.fmt.parseInt(u8, val, 10) catch fatal("invalid card index");
         } else if (std.mem.eql(u8, arg, "-b")) {
             const val = args_iter.next() orelse fatal("missing value for -b");
-            cfg = parseBrightness(cfg, val) catch fatal("invalid brightness format, expected DAY:NIGHT");
+            cfg = parseBrightness(cfg, val) catch
+                fatal("invalid brightness, expected DAY:NIGHT, each 0.1-1.0");
         } else if (std.mem.eql(u8, arg, "-v")) {
             cfg.verbose = true;
         } else if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
@@ -64,6 +73,10 @@ pub fn main(init: std.process.Init) !void {
     if (!cfg.lat_set or !cfg.temp_set) {
         std.debug.print("{s}", .{usage});
         std.process.exit(1);
+    }
+
+    if (cfg.lat == 0.0 and cfg.lon == 0.0) {
+        std.log.warn("location is 0:0 (Gulf of Guinea); did you forget to set it?", .{});
     }
 
     // Compute solar position from current UTC time and location
@@ -117,6 +130,7 @@ fn parseLocation(cfg: Args, val: []const u8) !Args {
     var result = cfg;
     result.lat = try std.fmt.parseFloat(f64, val[0..colon]);
     result.lon = try std.fmt.parseFloat(f64, val[colon + 1 ..]);
+    if (!inRange(result.lat, -90.0, 90.0) or !inRange(result.lon, -180.0, 180.0)) return error.OutOfRange;
     result.lat_set = true;
     return result;
 }
@@ -126,6 +140,9 @@ fn parseTemps(cfg: Args, val: []const u8) !Args {
     var result = cfg;
     result.day_k = try std.fmt.parseInt(u32, val[0..colon], 10);
     result.night_k = try std.fmt.parseInt(u32, val[colon + 1 ..], 10);
+    for ([_]u32{ result.day_k, result.night_k }) |k| {
+        if (k < min_kelvin or k > max_kelvin) return error.OutOfRange;
+    }
     result.temp_set = true;
     return result;
 }
@@ -135,7 +152,43 @@ fn parseBrightness(cfg: Args, val: []const u8) !Args {
     var result = cfg;
     result.day_brightness = try std.fmt.parseFloat(f64, val[0..colon]);
     result.night_brightness = try std.fmt.parseFloat(f64, val[colon + 1 ..]);
+    if (!inRange(result.day_brightness, min_brightness, max_brightness) or
+        !inRange(result.night_brightness, min_brightness, max_brightness)) return error.OutOfRange;
     return result;
+}
+
+/// Written so that NaN (which parseFloat accepts) is rejected.
+fn inRange(x: f64, lo: f64, hi: f64) bool {
+    return x >= lo and x <= hi;
+}
+
+test "parseLocation validates range" {
+    const ok = try parseLocation(.{}, "47.37:8.54");
+    try std.testing.expectEqual(@as(f64, 47.37), ok.lat);
+    try std.testing.expectEqual(@as(f64, 8.54), ok.lon);
+    try std.testing.expect(ok.lat_set);
+    _ = try parseLocation(.{}, "-90:180");
+    try std.testing.expectError(error.OutOfRange, parseLocation(.{}, "91:0"));
+    try std.testing.expectError(error.OutOfRange, parseLocation(.{}, "0:-181"));
+    try std.testing.expectError(error.OutOfRange, parseLocation(.{}, "nan:0"));
+    try std.testing.expectError(error.InvalidFormat, parseLocation(.{}, "47.37"));
+}
+
+test "parseTemps validates range" {
+    const ok = try parseTemps(.{}, "6500:3400");
+    try std.testing.expectEqual(@as(u32, 6500), ok.day_k);
+    try std.testing.expectEqual(@as(u32, 3400), ok.night_k);
+    try std.testing.expectError(error.OutOfRange, parseTemps(.{}, "6500:0"));
+    try std.testing.expectError(error.OutOfRange, parseTemps(.{}, "65000:4500"));
+}
+
+test "parseBrightness validates range" {
+    const ok = try parseBrightness(.{}, "1.0:0.7");
+    try std.testing.expectEqual(@as(f64, 0.7), ok.night_brightness);
+    try std.testing.expectError(error.OutOfRange, parseBrightness(.{}, "1.0:0"));
+    try std.testing.expectError(error.OutOfRange, parseBrightness(.{}, "1.0:-0.5"));
+    try std.testing.expectError(error.OutOfRange, parseBrightness(.{}, "1.5:0.8"));
+    try std.testing.expectError(error.OutOfRange, parseBrightness(.{}, "1.0:nan"));
 }
 
 

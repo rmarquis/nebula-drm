@@ -29,8 +29,8 @@ The binary is output to `zig-out/bin/nebula-drm`.
 nebula-drm -l LAT:LON -t DAY:NIGHT [-b DAY:NIGHT] [-d CARD] [-v]
 
   -l LAT:LON      Location in decimal degrees (e.g. 47.37:8.54)
-  -t DAY:NIGHT    Color temperatures in Kelvin (e.g. 6500:4500)
-  -b DAY:NIGHT    Brightness multipliers 0.0–1.0 (default: 1.0:0.8)
+  -t DAY:NIGHT    Color temperatures in Kelvin, 1000–25000 (e.g. 6500:4500)
+  -b DAY:NIGHT    Brightness multipliers 0.1–1.0 (default: 1.0:0.8)
   -d CARD         DRM card index (default: auto-detect)
   -v              Verbose output
 ```
@@ -72,7 +72,7 @@ NEBULA_LOCATION=47.37:8.54
 # Color temperatures in Kelvin (day:night)
 NEBULA_TEMP=6500:4500
 
-# Brightness multipliers (day:night), 0.0 to 1.0
+# Brightness multipliers (day:night), 0.1 to 1.0
 NEBULA_BRIGHTNESS=1.0:0.8
 
 # DRM card index to use (leave empty for auto-detect)
