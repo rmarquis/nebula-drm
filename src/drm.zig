@@ -44,7 +44,7 @@ fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) Drm
 
     const linux = std.os.linux;
     const rc = linux.open(path.ptr, .{ .ACCMODE = .RDWR }, 0);
-    if (std.posix.errno(rc) != .SUCCESS) return DrmError.OpenFailed;
+    if (linux.errno(rc) != .SUCCESS) return DrmError.OpenFailed;
     const fd: c_int = @intCast(@as(isize, @bitCast(rc)));
     defer _ = linux.close(fd);
 
