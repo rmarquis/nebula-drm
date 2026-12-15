@@ -71,11 +71,8 @@ pub fn solarElevation(input: SolarInput) f64 {
     // True solar time (minutes)
     const true_solar_time = @mod(utc_minutes + eqn_of_time + 4.0 * input.longitude_deg, 1440.0);
 
-    // Hour angle (degrees)
-    const hour_angle = if (true_solar_time / 4.0 < 0.0)
-        true_solar_time / 4.0 + 180.0
-    else
-        true_solar_time / 4.0 - 180.0;
+    // Hour angle (degrees). true_solar_time is in [0, 1440), so this is in [-180, 180).
+    const hour_angle = true_solar_time / 4.0 - 180.0;
 
     // Solar zenith angle
     const lat_rad = std.math.degreesToRadians(input.latitude_deg);
