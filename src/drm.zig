@@ -21,24 +21,33 @@ pub const GammaRgb = struct {
     brightness: f64,
 };
 
-/// Scan cards 0..9, apply gamma to the first one that works.
+/// Scan cards 0..9 and apply gamma to every card with an active display, so
+/// multi-GPU setups (e.g. displays on both iGPU and dGPU) are all covered.
 /// card_override: if not null, only try that card index.
-pub fn applyGammaAuto(allocator: std.mem.Allocator, card_override: ?u8, gamma: GammaRgb) DrmError!void {
+/// Returns the number of displays (CRTCs) the gamma was applied to.
+pub fn applyGammaAuto(allocator: std.mem.Allocator, card_override: ?u8, gamma: GammaRgb) DrmError!usize {
     if (card_override) |idx| {
         return applyGamma(allocator, idx, gamma);
     }
+    var applied: usize = 0;
+    var first_err: ?DrmError = null;
     var i: u8 = 0;
     while (i < 10) : (i += 1) {
-        applyGamma(allocator, i, gamma) catch |err| switch (err) {
+        applied += applyGamma(allocator, i, gamma) catch |err| switch (err) {
+            // Missing card, or not a KMS card with an active display: skip.
             DrmError.OpenFailed, DrmError.GetResourcesFailed => continue,
-            else => return err,
+            else => {
+                std.log.warn("card{d}: {s}", .{ i, @errorName(err) });
+                if (first_err == null) first_err = err;
+                continue;
+            },
         };
-        return;
     }
-    return DrmError.NoDeviceFound;
+    if (applied > 0) return applied;
+    return first_err orelse DrmError.NoDeviceFound;
 }
 
-fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) DrmError!void {
+fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) DrmError!usize {
     var path_buf: [32]u8 = undefined;
     const path = std.mem.printSentinel(&path_buf, "/dev/dri/card{d}", .{card_index}, 0) catch return DrmError.OpenFailed;
 
@@ -57,7 +66,8 @@ fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) Drm
     const crtc_count: usize = @intCast(res.count_crtcs);
     if (crtc_count == 0) return DrmError.GetResourcesFailed;
 
-    var any_applied = false;
+    var applied: usize = 0;
+    var failed: usize = 0;
     for (0..crtc_count) |i| {
         const crtc_id = res.crtcs[i];
         const crtc: *c.drmModeCrtc = @ptrCast(c.drmModeGetCrtc(fd, crtc_id) orelse continue);
@@ -69,12 +79,11 @@ fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) Drm
         const gamma_size: usize = @intCast(crtc.gamma_size);
         if (gamma_size == 0) continue;
 
-        const red = allocator.alloc(u16, gamma_size) catch return DrmError.OutOfMemory;
-        defer allocator.free(red);
-        const green = allocator.alloc(u16, gamma_size) catch return DrmError.OutOfMemory;
-        defer allocator.free(green);
-        const blue = allocator.alloc(u16, gamma_size) catch return DrmError.OutOfMemory;
-        defer allocator.free(blue);
+        const lut = allocator.alloc(u16, 3 * gamma_size) catch return DrmError.OutOfMemory;
+        defer allocator.free(lut);
+        const red = lut[0..gamma_size];
+        const green = lut[gamma_size .. 2 * gamma_size];
+        const blue = lut[2 * gamma_size ..];
 
         colortemp.fillLut(red, gamma.r, gamma.brightness);
         colortemp.fillLut(green, gamma.g, gamma.brightness);
@@ -82,11 +91,14 @@ fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) Drm
 
         const ret = c.drmModeCrtcSetGamma(fd, crtc_id, @intCast(gamma_size), red.ptr, green.ptr, blue.ptr);
         if (ret != 0) {
-            std.log.err("drmModeCrtcSetGamma failed for CRTC {d}: errno {d}", .{ crtc_id, -ret });
-            return DrmError.SetGammaFailed;
+            // Keep going so one failing display does not leave the others unset.
+            std.log.err("card{d}: drmModeCrtcSetGamma failed for CRTC {d}: errno {d}", .{ card_index, crtc_id, -ret });
+            failed += 1;
+            continue;
         }
-        any_applied = true;
+        applied += 1;
     }
 
-    if (!any_applied) return DrmError.GetResourcesFailed;
+    if (applied == 0) return if (failed > 0) DrmError.SetGammaFailed else DrmError.GetResourcesFailed;
+    return applied;
 }

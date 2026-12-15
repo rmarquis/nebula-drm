@@ -108,7 +108,7 @@ pub fn main(init: std.process.Init) !void {
     // Apply gamma to DRM. At boot the GPU driver may still be loading (or only
     // the gamma-less simpledrm boot framebuffer exists yet), so retry for a while.
     const gamma: drm.GammaRgb = .{ .r = rgb.r, .g = rgb.g, .b = rgb.b, .brightness = brightness };
-    applyWithRetry(init.io, allocator, cfg, gamma) catch |err| {
+    const displays = applyWithRetry(init.io, allocator, cfg, gamma) catch |err| {
         std.log.err("DRM error: {s}", .{@errorName(err)});
         if (err == drm.DrmError.MasterUnavailable) {
             std.log.err("hint: a compositor is holding DRM master — run this tool before the display manager starts", .{});
@@ -117,14 +117,14 @@ pub fn main(init: std.process.Init) !void {
     };
 
     if (cfg.verbose) {
-        std.log.info("gamma applied successfully", .{});
+        std.log.info("gamma applied to {d} display(s)", .{displays});
     }
 }
 
-fn applyWithRetry(io: std.Io, allocator: std.mem.Allocator, cfg: Args, gamma: drm.GammaRgb) !void {
+fn applyWithRetry(io: std.Io, allocator: std.mem.Allocator, cfg: Args, gamma: drm.GammaRgb) !usize {
     var attempt: u32 = 1;
     while (true) : (attempt += 1) {
-        drm.applyGammaAuto(allocator, cfg.card, gamma) catch |err| switch (err) {
+        return drm.applyGammaAuto(allocator, cfg.card, gamma) catch |err| switch (err) {
             drm.DrmError.NoDeviceFound, drm.DrmError.OpenFailed, drm.DrmError.GetResourcesFailed => {
                 if (attempt >= retry_attempts) return err;
                 if (cfg.verbose and attempt == 1) {
@@ -135,7 +135,6 @@ fn applyWithRetry(io: std.Io, allocator: std.mem.Allocator, cfg: Args, gamma: dr
             },
             else => return err,
         };
-        return;
     }
 }
 
