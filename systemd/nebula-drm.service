@@ -2,7 +2,6 @@
 Description=DRM color temperature (nebula-drm)
 Documentation=https://github.com/rmarquis/nebula-drm
 Before=greetd.service
-After=systemd-udev-settle.service
 
 [Service]
 Type=oneshot

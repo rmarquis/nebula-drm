@@ -104,7 +104,7 @@ systemctl enable --now nebula-drm
 1. Computes the current solar elevation angle from latitude, longitude, and UTC time using the NOAA solar position algorithm.
 2. Derives a blend factor from the elevation: 0.0 (night) at −6° and below, 1.0 (day) at +6° and above, linear in between.
 3. Interpolates between the night and day Kelvin values and converts the result to RGB gamma multipliers using the Tanner Helland approximation.
-4. Applies a 16-bit gamma LUT to all active CRTCs on the selected DRM card via `drmModeCrtcSetGamma`.
+4. Applies a 16-bit gamma LUT to all active CRTCs on the selected DRM card via `drmModeCrtcSetGamma`. If no usable card is found yet (the GPU driver may still be loading at boot), it retries for up to 10 seconds.
 
 ## License
 

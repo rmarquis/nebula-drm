@@ -20,6 +20,10 @@ const max_kelvin = 25000;
 const min_brightness = 0.1;
 const max_brightness = 1.0;
 
+/// Total wait for a usable DRM device: retry_attempts * retry_interval_ms.
+const retry_attempts = 20;
+const retry_interval_ms = 500;
+
 const Args = struct {
     lat: f64 = 0.0,
     lon: f64 = 0.0,
@@ -101,13 +105,10 @@ pub fn main(init: std.process.Init) !void {
         std.log.info("gamma RGB: R={d:.4} G={d:.4} B={d:.4} brightness={d:.3}", .{ rgb.r, rgb.g, rgb.b, brightness });
     }
 
-    // Apply gamma to DRM
-    drm.applyGammaAuto(allocator, cfg.card, .{
-        .r = rgb.r,
-        .g = rgb.g,
-        .b = rgb.b,
-        .brightness = brightness,
-    }) catch |err| {
+    // Apply gamma to DRM. At boot the GPU driver may still be loading (or only
+    // the gamma-less simpledrm boot framebuffer exists yet), so retry for a while.
+    const gamma: drm.GammaRgb = .{ .r = rgb.r, .g = rgb.g, .b = rgb.b, .brightness = brightness };
+    applyWithRetry(init.io, allocator, cfg, gamma) catch |err| {
         std.log.err("DRM error: {s}", .{@errorName(err)});
         if (err == drm.DrmError.MasterUnavailable) {
             std.log.err("hint: a compositor is holding DRM master — run this tool before the display manager starts", .{});
@@ -117,6 +118,24 @@ pub fn main(init: std.process.Init) !void {
 
     if (cfg.verbose) {
         std.log.info("gamma applied successfully", .{});
+    }
+}
+
+fn applyWithRetry(io: std.Io, allocator: std.mem.Allocator, cfg: Args, gamma: drm.GammaRgb) !void {
+    var attempt: u32 = 1;
+    while (true) : (attempt += 1) {
+        drm.applyGammaAuto(allocator, cfg.card, gamma) catch |err| switch (err) {
+            drm.DrmError.NoDeviceFound, drm.DrmError.OpenFailed, drm.DrmError.GetResourcesFailed => {
+                if (attempt >= retry_attempts) return err;
+                if (cfg.verbose and attempt == 1) {
+                    std.log.info("no usable DRM device yet ({s}), waiting for GPU driver", .{@errorName(err)});
+                }
+                try io.sleep(.fromMilliseconds(retry_interval_ms), .awake);
+                continue;
+            },
+            else => return err,
+        };
+        return;
     }
 }
 
