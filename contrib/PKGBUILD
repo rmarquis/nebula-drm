@@ -1,7 +1,7 @@
 # Maintainer: Rémy Marquis <https://github.com/rmarquis>
 _pkgname=nebula-drm
 pkgname=$_pkgname-git
-pkgver=r1.0000000
+pkgver=r34.897ecae
 pkgrel=1
 pkgdesc="DRM-based color temperature tool with solar position for COSMIC DE"
 arch=('x86_64')

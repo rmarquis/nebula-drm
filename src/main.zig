@@ -111,7 +111,8 @@ pub fn main(init: std.process.Init) !void {
     const displays = applyWithRetry(init.io, allocator, cfg, gamma) catch |err| {
         std.log.err("DRM error: {s}", .{@errorName(err)});
         if (err == drm.DrmError.MasterUnavailable) {
-            std.log.err("hint: a compositor is holding DRM master — run this tool before the display manager starts", .{});
+            std.log.err("hint: another DRM client holds master — run this tool before the display manager starts;", .{});
+            std.log.err("hint: KMS-based consoles such as kmscon hold master on their VT — refresh from a plain getty VT instead", .{});
         }
         std.process.exit(1);
     };

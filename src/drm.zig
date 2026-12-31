@@ -7,8 +7,8 @@ pub const DrmError = error{
     NoDeviceFound,
     OpenFailed,
     GetResourcesFailed,
-    /// Acquiring DRM master failed — another process (compositor) already holds it.
-    /// This tool must run before the display manager starts.
+    /// Acquiring DRM master failed — usually EBUSY: another client holds it, either
+    /// a compositor or a KMS-based console (e.g. kmscon) on the active VT.
     MasterUnavailable,
     SetGammaFailed,
     OutOfMemory,
@@ -57,7 +57,11 @@ fn applyGamma(allocator: std.mem.Allocator, card_index: u8, gamma: GammaRgb) Drm
     const fd: c_int = @intCast(@as(isize, @bitCast(rc)));
     defer _ = linux.close(fd);
 
-    if (c.drmSetMaster(fd) != 0) return DrmError.MasterUnavailable;
+    if (c.drmSetMaster(fd) != 0) {
+        const e = std.c.errno(@as(c_int, -1));
+        std.log.warn("card{d}: drmSetMaster failed: {s}", .{ card_index, @tagName(e) });
+        return DrmError.MasterUnavailable;
+    }
     defer _ = c.drmDropMaster(fd);
 
     const res: *c.drmModeRes = @ptrCast(c.drmModeGetResources(fd) orelse return DrmError.GetResourcesFailed);
