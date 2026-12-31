@@ -92,7 +92,7 @@ install -Dm644 systemd/nebula-drm.service \
     /etc/systemd/system/nebula-drm.service
 ```
 
-The unit orders itself before `display-manager.service`, the alias installed by every display manager (cosmic-greeter, greetd, GDM, SDDM, …), so no extra configuration is needed.
+The unit orders itself before `display-manager.service`, the alias installed by every display manager (cosmic-greeter, greetd, GDM, SDDM, …), and before `systemd-user-sessions.service`, which every login service (getty, KMS consoles such as kmscon) waits for, so no extra configuration is needed.
 
 Enable and start:
 

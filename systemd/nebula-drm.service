@@ -3,7 +3,10 @@ Description=DRM color temperature (nebula-drm)
 Documentation=https://github.com/rmarquis/nebula-drm
 # display-manager.service is the alias every display manager installs
 # (cosmic-greeter, greetd, gdm, sddm, ...), so this works for all of them.
-Before=display-manager.service
+# Every login service (getty, KMS consoles such as kmscon, display managers)
+# orders after systemd-user-sessions.service, so this also runs before any of
+# them can take DRM master.
+Before=display-manager.service systemd-user-sessions.service
 
 [Service]
 Type=oneshot
