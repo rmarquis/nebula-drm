@@ -49,6 +49,12 @@ To refresh mid-session, switch to a text console (the compositor releases DRM ma
 
 The service re-reads `/etc/nebula-drm.conf` and recomputes the temperature from the current time. The updated gamma persists after switching back to the graphical session.
 
+The text console must be a plain getty (the kernel console). KMS-based consoles such as kmscon draw through DRM and hold DRM master while their VT is active, so the restart fails with `MasterUnavailable` (`drmSetMaster failed: BUSY`). If `autovt@.service` points to kmscon, start a getty on a spare VT and refresh from there:
+
+```sh
+sudo systemctl start getty@tty3   # then Ctrl+Alt+F3
+```
+
 ## Manual Installation
 
 ### Binary
